@@ -13,6 +13,7 @@ import { runtime } from '@/lib/hexa/runtime'
 import { useSettings } from '@/lib/hexa/settings'
 import { useEditor } from '@/lib/hexa/store'
 import type { Vec3 } from '@/lib/hexa/types'
+import { useCameraEffects } from '@/lib/hexa/camera-effects'
 import { HelperGroup, ObjectView } from './object-view'
 
 export const PREVIEW_MAX_W = 260
@@ -323,11 +324,15 @@ function SceneObjects() {
 }
 
 export function ViewportCanvas() {
+  const effects = useCameraEffects((s) => s.values)
   const dpr = useSettings((s) => s.maxDpr)
   const antialias = useSettings((s) => s.antialias)
   const shadows = useSettings((s) => s.shadows)
 
+  const cssFilter = `brightness(${effects.brightness}%) contrast(${effects.contrast}%) saturate(${effects.saturation}%) sepia(${effects.sepia}%) grayscale(${effects.grayscale}%) hue-rotate(${effects.hue}deg) blur(${effects.blur}px)`
+
   return (
+    <div className="absolute inset-0 overflow-hidden">
     <Canvas
       key={antialias ? 'aa' : 'noaa'}
       frameloop="demand"
@@ -341,6 +346,7 @@ export function ViewportCanvas() {
         useEditor.getState().select(null)
       }}
       className="touch-none"
+      style={{ filter: cssFilter }}
       aria-label="3D viewport"
     >
       <Engine />
@@ -358,5 +364,15 @@ export function ViewportCanvas() {
         touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
       />
     </Canvas>
+    {(effects.vignette > 0 || effects.scanlines > 0 || effects.grain > 0 || effects.glitch > 0 || effects.rgbSplit > 0 || effects.fisheye > 0) && (
+      <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" aria-hidden="true">
+        {effects.vignette > 0 && <div className="absolute inset-0" style={{ background: `radial-gradient(ellipse at center, transparent ${Math.max(12, 88-effects.vignette*0.65)}%, rgba(0,0,0,${effects.vignette/115}) 100%)` }} />}
+        {effects.scanlines > 0 && <div className="absolute inset-0" style={{ opacity: effects.scanlines/180, backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0,0,0,.8) 3px)' }} />}
+        {effects.grain > 0 && <div className="absolute inset-0" style={{ opacity: effects.grain/250, backgroundImage: 'repeating-radial-gradient(circle at 17% 31%, rgba(255,255,255,.35) 0 1px, transparent 1px 3px)', backgroundSize: '7px 7px', mixBlendMode: 'overlay' }} />}
+        {(effects.glitch > 0 || effects.rgbSplit > 0) && <div className="absolute inset-0 mix-blend-screen" style={{ opacity: Math.min(.24, effects.glitch/450 + effects.rgbSplit/100), background: 'linear-gradient(90deg, rgba(255,0,80,.18), transparent 35%, rgba(0,210,255,.18))', transform: `translateX(${Math.sin(Date.now()/90)*effects.glitch/18}px)` }} />}
+        {effects.fisheye > 0 && <div className="absolute inset-0" style={{ borderRadius: `${Math.min(45,effects.fisheye/2)}%`, boxShadow: `inset 0 0 ${effects.fisheye*1.2}px rgba(0,0,0,${effects.fisheye/180})` }} />}
+      </div>
+    )}
+    </div>
   )
 }

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { Camera } from 'lucide-react'
 import { keyCurrentPose, saveCurrentProject } from '@/lib/hexa/actions'
 import { useSettings } from '@/lib/hexa/settings'
 import { useEditor } from '@/lib/hexa/store'
@@ -9,6 +10,7 @@ import { SettingsDialog } from '../settings-dialog'
 import { toast } from '../toaster'
 import { CreateMenu } from './create-menu'
 import { CurveEditor } from './curve-editor'
+import { CameraEffectsPanel } from './camera-effects-panel'
 import { ExportDialog } from './export-dialog'
 import { Inspector } from './inspector'
 import { Outliner } from './outliner'
@@ -93,6 +95,7 @@ export function Editor() {
   const outliner = useEditor((s) => s.outlinerOpen)
   const inspector = useEditor((s) => s.inspectorOpen)
   const [settings, setSettings] = useState(false)
+  const [cameraEffectsOpen, setCameraEffectsOpen] = useState(false)
   useShortcuts()
   useAutosave()
 
@@ -112,6 +115,8 @@ export function Editor() {
         </div>
         <main className="relative min-w-0 flex-1" aria-label="3D viewport">
           <ViewportCanvas />
+          <button type="button" onClick={() => setCameraEffectsOpen(v => !v)} className="absolute bottom-3 right-3 z-30 flex h-10 items-center gap-2 rounded-lg border bg-panel/90 px-3 text-xs font-medium shadow-lg backdrop-blur hover:bg-muted" aria-label="Open camera effects"><Camera className="size-4"/>Effects</button>
+          <CameraEffectsPanel open={cameraEffectsOpen} onClose={() => setCameraEffectsOpen(false)} />
           <div className="pointer-events-none absolute inset-0">
             <ViewGizmo />
             <CreateMenu />

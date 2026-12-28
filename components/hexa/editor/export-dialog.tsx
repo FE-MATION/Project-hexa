@@ -2,7 +2,7 @@
 
 import { Download, Loader2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { downloadBlob, exportModel, exportProjectFile, renderStill, renderVideo, safeName, videoFormat } from '@/lib/hexa/exporters'
+import { downloadBlob, exportModel, exportProjectFile, isLowMemoryDevice, renderStill, renderVideo, safeName, videoFormat } from '@/lib/hexa/exporters'
 import { useEditor } from '@/lib/hexa/store'
 import type { ModelFormat } from '@/lib/hexa/types'
 import { toast } from '../toaster'
@@ -36,7 +36,7 @@ export function ExportDialog() {
   const sceneFps = useEditor((s) => s.scene.fps)
   const duration = useEditor((s) => s.scene.duration)
   const [tab, setTab] = useState<Tab>('image')
-  const [res, setRes] = useState('1920x1080')
+  const [res, setRes] = useState(() => (isLowMemoryDevice() ? '854x480' : '1920x1080'))
   const [camera, setCamera] = useState<string>(activeCam ?? 'view')
   const [imgFormat, setImgFormat] = useState<'png' | 'jpeg'>('png')
   const [modelFormat, setModelFormat] = useState<ModelFormat>('glb')
@@ -144,6 +144,11 @@ export function ExportDialog() {
                 ? `Renders ${Math.round(duration * videoFps)} frames (${duration}s) frame-by-frame to ${vFormat.toUpperCase()}.`
                 : 'This browser cannot encode video. Try a recent Chrome, Edge or Firefox.'}
             </p>
+            {isLowMemoryDevice() && w * h > 854 * 480 && (
+              <p className="px-3 text-[11px] leading-relaxed text-destructive">
+                This device has limited memory. {res} may crash the browser; use SD 854×480, or save the project and export it on a stronger device.
+              </p>
+            )}
             {busy && (
               <div className="px-3 pt-2">
                 <ProgressBar value={progress} label="Rendering video" />

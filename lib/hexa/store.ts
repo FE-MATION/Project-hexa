@@ -41,6 +41,8 @@ interface EditorState {
   cameraPreview: boolean
   /** Viewport shows what the render camera sees. */
   cameraView: boolean
+  createOpen: boolean
+  effectsOpen: boolean
   curveEditorOpen: boolean
   exportOpen: boolean
   settingsOpen: boolean
@@ -69,7 +71,7 @@ interface EditorState {
   toggleLoop: () => void
   toggleAutoKey: () => void
   setPxPerSec: (v: number) => void
-  setPanel: (patch: Partial<Pick<EditorState, 'outlinerOpen' | 'inspectorOpen' | 'cameraPreview' | 'cameraView' | 'curveEditorOpen' | 'exportOpen' | 'settingsOpen'>>) => void
+  setPanel: (patch: Partial<Pick<EditorState, 'outlinerOpen' | 'inspectorOpen' | 'cameraPreview' | 'cameraView' | 'createOpen' | 'effectsOpen' | 'curveEditorOpen' | 'exportOpen' | 'settingsOpen'>>) => void
 
   setKeyframeAt: (objId: string, time: number, pose: Pose) => string
   updateKeyframe: (objId: string, keyId: string, patch: Partial<Keyframe>, historyKey?: string) => void
@@ -128,6 +130,8 @@ export const useEditor = create<EditorState>()((set, get) => {
     inspectorOpen: true,
     cameraPreview: true,
     cameraView: false,
+    createOpen: false,
+    effectsOpen: false,
     curveEditorOpen: false,
     exportOpen: false,
     settingsOpen: false,
@@ -139,7 +143,7 @@ export const useEditor = create<EditorState>()((set, get) => {
 
     openProject: (p) => {
       runtime.reset()
-      const wide = typeof window !== 'undefined' && window.innerWidth >= 1024
+      const wide = typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px) and (min-height: 561px)').matches
       set({
         screen: 'editor',
         projectId: p.id,
@@ -157,6 +161,8 @@ export const useEditor = create<EditorState>()((set, get) => {
         outlinerOpen: wide,
         inspectorOpen: wide,
         cameraView: false,
+        createOpen: false,
+        effectsOpen: false,
         curveEditorOpen: false,
         exportOpen: false,
       })

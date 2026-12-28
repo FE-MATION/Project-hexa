@@ -61,7 +61,7 @@ export function ViewGizmo() {
 
   return (
     <div
-      className="pointer-events-auto absolute top-0 left-0 z-10 overflow-hidden border-r border-b bg-panel/80 backdrop-blur-sm"
+      className="pointer-events-auto absolute top-0 left-0 z-10 origin-top-left overflow-hidden land:scale-75 border-r border-b bg-panel/80 backdrop-blur-sm"
       style={{ width: SIZE, height: SIZE, borderBottomRightRadius: SIZE }}
       role="group"
       aria-label="View orientation gizmo"

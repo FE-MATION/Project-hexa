@@ -355,8 +355,8 @@ export function Timeline() {
     <section aria-label="Animation timeline" className="flex h-full flex-col bg-panel">
       <Transport />
       <div className="flex min-h-0 flex-1">
-        <div className="flex w-28 shrink-0 flex-col border-r sm:w-40">
-          <div className="flex shrink-0 items-center border-b px-2 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground" style={{ height: RULER_H }}>
+        <div className="flex w-24 shrink-0 flex-col border-r sm:w-40 land:w-28">
+          <div className="flex shrink-0 items-center border-b px-2 text-xs font-semibold text-muted-foreground" style={{ height: RULER_H }}>
             Layers
           </div>
           <div ref={layerCol} className="min-h-0 flex-1 overflow-hidden">

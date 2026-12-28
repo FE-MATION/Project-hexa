@@ -15,10 +15,11 @@ import { useEditor } from '@/lib/hexa/store'
 import type { Vec3 } from '@/lib/hexa/types'
 import { hasEffects } from '@/lib/hexa/camera-effects'
 import { applyEffects } from '@/lib/hexa/effects-renderer'
+import { DOCK_QUERY } from '@/lib/hexa/panels'
 import { HelperGroup, ObjectView } from './object-view'
 
 export const PREVIEW_MAX_W = 260
-export const PREVIEW_FRACTION = 0.32
+export const PREVIEW_FRACTION = 0.3
 export const PREVIEW_MARGIN = 12
 
 function Engine() {
@@ -49,7 +50,8 @@ function Engine() {
 
   // setPanel does not mark the scene dirty, so redraw when the view mode changes.
   const cameraView = useEditor((s) => s.cameraView)
-  useEffect(() => invalidate(), [cameraView, invalidate])
+  const effectsOpen = useEditor((s) => s.effectsOpen)
+  useEffect(() => invalidate(), [cameraView, effectsOpen, invalidate])
 
   // Animation driver: advances the playhead and writes poses onto Object3Ds.
   useFrame((_, delta) => {
@@ -127,10 +129,15 @@ function Engine() {
 
     if (s.cameraView && shot) {
       // Black bars around a 16:9 frame; on tall screens it sits high, above the effects sheet.
-      const w = Math.floor(Math.min(size.width, (size.height * 16) / 9))
+      // The effects panel is a side drawer (sideways or docked) or a bottom sheet (upright).
+      const sideways = window.matchMedia('(orientation: landscape) and (max-height: 560px)').matches
+      const docked = window.matchMedia(DOCK_QUERY).matches
+      const tall = !sideways && !docked && window.innerHeight > window.innerWidth
+      const covered = !s.effectsOpen ? 0 : sideways ? 256 : docked ? 350 : 0
+      const free = Math.max(160, size.width - covered)
+      const w = Math.floor(Math.min(free, (size.height * 16) / 9))
       const h = Math.floor((w * 9) / 16)
-      const x = Math.floor((size.width - w) / 2)
-      const tall = size.height > size.width
+      const x = Math.floor((free - w) / 2)
       const y = Math.floor(tall ? Math.max(0, size.height - h - 56) : (size.height - h) / 2)
       const color = gl.getClearColor(new THREE.Color())
       const alpha = gl.getClearAlpha()
@@ -141,9 +148,10 @@ function Engine() {
     } else {
       gl.render(scene, camera)
       if (shot && s.screen === 'editor') {
-        const pw = Math.round(Math.min(size.width * PREVIEW_FRACTION, PREVIEW_MAX_W))
+        const pw = Math.round(Math.min(size.width * PREVIEW_FRACTION, PREVIEW_MAX_W, size.height * 0.5))
         const ph = Math.round((pw * 9) / 16)
-        drawShot(shot, size.width - pw - PREVIEW_MARGIN, PREVIEW_MARGIN, pw, ph)
+        // Top right, under the mode switch, clear of the tool bar.
+        drawShot(shot, size.width - pw - PREVIEW_MARGIN, size.height - ph - 56, pw, ph)
       }
     }
 

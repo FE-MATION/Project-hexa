@@ -81,6 +81,36 @@ function resolveCamera(cameraId: string | null, aspect: number) {
   return { camera: cam, restore: () => {} }
 }
 
+/** Phones and laptops with 4 GB RAM or less (deviceMemory is Chromium-only). */
+export function isLowMemoryDevice() {
+  if (typeof navigator === 'undefined') return false
+  const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+  return memory !== undefined && memory <= 4
+}
+
+/**
+ * Frees graphics memory for the duration of a video export: drops shadow maps and
+ * stops the browser from compositing the (hidden) full-size canvas on screen.
+ */
+function saveMemory(scene: THREE.Scene, canvas: HTMLCanvasElement) {
+  const lights: THREE.DirectionalLight[] = []
+  scene.traverse((o) => {
+    const light = o as THREE.DirectionalLight // point and spot lights share these fields
+    if (!light.isLight || !light.castShadow || !light.shadow) return
+    light.castShadow = false
+    light.shadow.dispose()
+    light.shadow.map = null
+    light.shadow.mapPass = null
+    lights.push(light)
+  })
+  const visibility = canvas.style.visibility
+  canvas.style.visibility = 'hidden'
+  return () => {
+    lights.forEach((l) => (l.castShadow = true))
+    canvas.style.visibility = visibility
+  }
+}
+
 export interface StillOptions {
   width: number
   height: number
@@ -262,6 +292,8 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; ext
   let restoreExportRenderer: (() => void) | null = null
   let restoreHelpers: (() => void) | null = null
   let restoreCamera: (() => void) | null = null
+  let restoreMemory: (() => void) | null = null
+  const lowMemory = isLowMemoryDevice()
   let stream: MediaStream | null = null
   let recorder: MediaRecorder | null = null
   runtime.exporting = true
@@ -291,12 +323,15 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; ext
     const resolved = resolveCamera(opts.cameraId, width / height)
     const camera = resolved.camera
     restoreCamera = resolved.restore
+    if (lowMemory) restoreMemory = saveMemory(scene, renderer.domElement)
 
     const configs = 'VideoEncoder' in window ? await getAvcConfigs(width, height, opts.fps) : []
     if (configs.length) {
       let lastError: unknown = null
       // If one encoder fails at runtime, start over with the next one.
-      for (const config of configs) {
+      // Retrying a large frame on a weak device can crash the whole tab, so don't.
+      const attempts = lowMemory && width * height > 500_000 ? configs.slice(0, 1) : configs
+      for (const config of attempts) {
         try {
           const blob = await encodeMp4(config, frames, opts.fps, (i) => renderFrame(i, camera), opts.onProgress, opts.signal)
           return { blob, ext: 'mp4' }
@@ -348,6 +383,7 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; ext
     }
     stream?.getTracks().forEach((track) => track.stop())
     runtime.exporting = false
+    restoreMemory?.()
     restoreCamera?.()
     restoreHelpers?.()
     restoreExportRenderer?.()

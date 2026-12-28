@@ -18,7 +18,8 @@ export function downloadBlob(blob: Blob, filename: string) {
   document.body.appendChild(a)
   a.click()
   a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 2000)
+  // Slow phones may still be reading the blob a few seconds after the click.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
 export function safeName(name: string) {
@@ -140,17 +141,104 @@ export function videoFormat(): 'mp4' | 'webm' | null {
   return null
 }
 
-async function pickAvcCodec(width: number, height: number, fps: number) {
-  const codecs = ['avc1.640028', 'avc1.4d0028', 'avc1.42002a', 'avc1.42001f']
-  for (const codec of codecs) {
-    try {
-      const res = await VideoEncoder.isConfigSupported({ codec, width, height, framerate: fps, bitrate: 4e6 })
-      if (res.supported) return codec
-    } catch {
-      // try next
+/** Every H.264 config the browser claims to support: default encoder first, then software. */
+async function getAvcConfigs(width: number, height: number, fps: number) {
+  const bitrate = getVideoBitrate(width, height, fps)
+  // High 4.0 / 4.2 / 5.1 / 5.2, then Main 4.0 and Baseline for older devices.
+  const codecs = ['avc1.640028', 'avc1.64002a', 'avc1.640033', 'avc1.640034', 'avc1.4d0028', 'avc1.42002a', 'avc1.42001f']
+  const configs: VideoEncoderConfig[] = []
+  for (const hardwareAcceleration of ['no-preference', 'prefer-software'] as const) {
+    for (const codec of codecs) {
+      const config: VideoEncoderConfig = { codec, width, height, framerate: fps, bitrate, hardwareAcceleration }
+      try {
+        if ((await VideoEncoder.isConfigSupported(config)).supported) {
+          configs.push(config)
+          break // one codec per acceleration mode is enough
+        }
+      } catch {
+        // try next
+      }
     }
   }
-  return null
+  return configs
+}
+
+const ENCODER_STALL_MS = 10_000
+
+/** Encodes the whole clip with one config. Throws if the result would be incomplete. */
+async function encodeMp4(
+  config: VideoEncoderConfig,
+  frames: number,
+  fps: number,
+  drawFrame: (i: number) => HTMLCanvasElement,
+  onProgress: (p: number) => void,
+  signal: AbortSignal,
+) {
+  const muxer = new Muxer({
+    target: new ArrayBufferTarget(),
+    video: { codec: 'avc', width: config.width, height: config.height, frameRate: fps },
+    // Keep MP4 metadata at the end; this avoids the extra in-memory pass
+    // used by fastStart:'in-memory' and is preferable for constrained phones.
+    fastStart: false,
+  })
+  let failure: unknown = null
+  let chunks = 0
+  const encoder = new VideoEncoder({
+    output: (chunk, meta) => {
+      // Errors thrown inside this callback are otherwise lost silently.
+      try {
+        muxer.addVideoChunk(chunk, meta)
+        chunks++
+      } catch (e) {
+        failure = e
+      }
+    },
+    error: (e) => { failure = e },
+  })
+  const check = () => {
+    if (signal.aborted) throw new DOMException('Cancelled', 'AbortError')
+    if (failure) throw failure
+  }
+
+  try {
+    encoder.configure(config)
+    for (let i = 0; i < frames; i++) {
+      check()
+      const frame = new VideoFrame(drawFrame(i), {
+        timestamp: Math.round((i * 1e6) / fps),
+        duration: Math.round(1e6 / fps),
+      })
+      try {
+        encoder.encode(frame, { keyFrame: i % (fps * 2) === 0 })
+      } finally {
+        frame.close()
+      }
+
+      // Back-pressure for limited memory, with a timeout so a hung encoder
+      // cannot freeze the export forever.
+      const waitStart = performance.now()
+      while (encoder.encodeQueueSize > 1) {
+        check()
+        if (performance.now() - waitStart > ENCODER_STALL_MS) throw new Error('Video encoder stopped responding')
+        await sleep(4)
+      }
+      onProgress((i + 1) / frames)
+      if (i % 2 === 0) await sleep(0)
+    }
+
+    await encoder.flush()
+    check()
+    if (chunks !== frames) throw new Error(`Encoder returned ${chunks} of ${frames} frames`)
+    muxer.finalize()
+    return new Blob([muxer.target.buffer], { type: 'video/mp4' })
+  } catch (e) {
+    // Prefer the encoder's own error over the follow-up "codec is closed" error.
+    throw signal.aborted ? new DOMException('Cancelled', 'AbortError') : (failure ?? e)
+  } finally {
+    if (encoder.state !== 'closed') {
+      try { encoder.close() } catch { /* already closed by the browser */ }
+    }
+  }
 }
 
 export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; ext: 'mp4' | 'webm' }> {
@@ -174,15 +262,25 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; ext
   let restoreExportRenderer: (() => void) | null = null
   let restoreHelpers: (() => void) | null = null
   let restoreCamera: (() => void) | null = null
-  let encoder: VideoEncoder | null = null
   let stream: MediaStream | null = null
   let recorder: MediaRecorder | null = null
   runtime.exporting = true
 
   const renderFrame = (i: number, camera: THREE.Camera) => {
     if (!renderer) throw new Error('Export renderer is not ready')
+    // A lost context makes render() do nothing, very quickly and without errors.
+    const lost = () => new Error('Graphics memory was lost. Close other apps/tabs or use a lower resolution.')
+    if (renderer.getContext().isContextLost()) throw lost()
+    // A window resize (mobile address bar, rotation) resets the canvas to viewport size.
+    const canvas = renderer.domElement
+    if (canvas.width !== width || canvas.height !== height) {
+      renderer.setPixelRatio(1)
+      renderer.setSize(width, height, false)
+    }
     applyAnimation(i / opts.fps, 'animation', objects, null)
     renderer.render(scene, camera)
+    if (renderer.getContext().isContextLost()) throw lost()
+    return canvas
   }
 
   try {
@@ -194,56 +292,23 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; ext
     const camera = resolved.camera
     restoreCamera = resolved.restore
 
-    const codec = 'VideoEncoder' in window ? await pickAvcCodec(width, height, opts.fps) : null
-    if (codec) {
-      const muxer = new Muxer({
-        target: new ArrayBufferTarget(),
-        video: { codec: 'avc', width, height, frameRate: opts.fps },
-        // Keep MP4 metadata at the end; this avoids the extra in-memory pass
-        // used by fastStart:'in-memory' and is preferable for constrained phones.
-        fastStart: false,
-      })
-      let encodeError: unknown = null
-      encoder = new VideoEncoder({
-        output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
-        error: (e) => { encodeError = e },
-      })
-      const bitrate = getVideoBitrate(width, height, opts.fps)
-      encoder.configure({ codec, width, height, framerate: opts.fps, bitrate })
-
-      for (let i = 0; i < frames; i++) {
-        if (opts.signal.aborted) throw new DOMException('Cancelled', 'AbortError')
-        if (encodeError) throw encodeError
-        renderFrame(i, camera)
-        const frame = new VideoFrame(renderer!.domElement, {
-          timestamp: Math.round((i * 1e6) / opts.fps),
-          duration: Math.round(1e6 / opts.fps),
-        })
+    const configs = 'VideoEncoder' in window ? await getAvcConfigs(width, height, opts.fps) : []
+    if (configs.length) {
+      let lastError: unknown = null
+      // If one encoder fails at runtime, start over with the next one.
+      for (const config of configs) {
         try {
-          encoder.encode(frame, { keyFrame: i % (opts.fps * 2) === 0 })
-        } finally {
-          frame.close()
+          const blob = await encodeMp4(config, frames, opts.fps, (i) => renderFrame(i, camera), opts.onProgress, opts.signal)
+          return { blob, ext: 'mp4' }
+        } catch (e) {
+          if (opts.signal.aborted || renderer.getContext().isContextLost()) throw e
+          console.warn('[export] encoder failed', config, e)
+          lastError = e
+          opts.onProgress(0)
         }
-
-        // Keep only a small number of frames queued in the browser encoder.
-        // This provides back-pressure on mobile devices with limited memory.
-        while (encoder.encodeQueueSize > 1) {
-          if (opts.signal.aborted) throw new DOMException('Cancelled', 'AbortError')
-          if (encodeError) throw encodeError
-          await sleep(4)
-        }
-        opts.onProgress((i + 1) / frames)
-        if (i % 2 === 0) await sleep(0)
       }
-
-      await encoder.flush()
-      if (opts.signal.aborted) throw new DOMException('Cancelled', 'AbortError')
-      if (encodeError) throw encodeError
-      encoder.close()
-      encoder = null
-      muxer.finalize()
-      // Construct the Blob only after the encoder has flushed and released its queue.
-      return { blob: new Blob([muxer.target.buffer], { type: 'video/mp4' }), ext: 'mp4' }
+      const detail = lastError instanceof Error ? `${lastError.name}: ${lastError.message}` : String(lastError)
+      throw new Error(`Video encoding failed (${detail})`)
     }
 
     if (!('MediaRecorder' in window) || !renderer || typeof renderer!.domElement.captureStream !== 'function') {
@@ -278,10 +343,6 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; ext
     await stopped
     return { blob: new Blob(chunks, { type: mime }), ext: 'webm' }
   } finally {
-    // Closing an encoder also releases queued frames when export fails/cancels.
-    if (encoder && encoder.state !== 'closed') {
-      try { encoder.close() } catch { /* already closed by the browser */ }
-    }
     if (recorder && recorder.state !== 'inactive') {
       try { recorder.stop() } catch { /* recorder already stopped */ }
     }

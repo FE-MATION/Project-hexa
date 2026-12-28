@@ -1,14 +1,11 @@
 'use client'
 
-import { Copy, Download, Focus, MousePointer2, Move, RotateCw, Scale3d, Settings2, Trash2 } from 'lucide-react'
+import { Copy, Focus, MousePointer2, Move, RotateCw, Scale3d, Trash2 } from 'lucide-react'
 import * as THREE from 'three'
-import { addPrimitive } from '@/lib/hexa/actions'
-import { PRIMITIVES } from '@/lib/hexa/defaults'
 import { runtime } from '@/lib/hexa/runtime'
 import { useEditor } from '@/lib/hexa/store'
 import type { TransformTool } from '@/lib/hexa/types'
 import { IconButton } from '../ui'
-import { PrimitiveIcon } from './icons'
 
 const TOOLS: { id: TransformTool; label: string; icon: typeof Move; key: string }[] = [
   { id: 'select', label: 'Select', icon: MousePointer2, key: 'Q' },
@@ -38,49 +35,30 @@ export function focusSelected() {
   runtime.invalidate()
 }
 
-export function ToolRail() {
+export function ToolBar() {
   const tool = useEditor((s) => s.tool)
-  const hasSel = useEditor((s) => Boolean(s.selectedId))
+  const selectedId = useEditor((s) => s.selectedId)
   return (
-    <div className="pointer-events-auto absolute top-1/2 right-2 z-10 flex -translate-y-1/2 flex-col gap-1 rounded-lg border bg-panel/90 p-1 shadow-lg backdrop-blur" role="toolbar" aria-label="Transform tools" aria-orientation="vertical">
+    <div className="pointer-events-auto absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-2xl border bg-panel/90 p-1 shadow-lg backdrop-blur" role="toolbar" aria-label="Transform tools">
       {TOOLS.map((t) => (
         <IconButton key={t.id} label={`${t.label} (${t.key})`} active={tool === t.id} onClick={() => useEditor.getState().setTool(t.id)}>
           <t.icon className="size-4" />
         </IconButton>
       ))}
-      <div className="mx-1.5 h-px bg-border" />
-      <IconButton label="Focus selected (F)" disabled={!hasSel} onClick={focusSelected}>
-        <Focus className="size-4" />
-      </IconButton>
-    </div>
-  )
-}
-
-export function ModelingBar({ onSettings }: { onSettings: () => void }) {
-  const selectedId = useEditor((s) => s.selectedId)
-  return (
-    <div className="flex h-14 shrink-0 items-center gap-1 overflow-x-auto border-t bg-panel px-2 scrollbar-thin" role="toolbar" aria-label="Modeling tools">
-      <span className="mr-1 hidden shrink-0 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sm:block">Add</span>
-      {PRIMITIVES.slice(0, 7).map((p) => (
-        <IconButton key={p.type} label={`Add ${p.label}`} onClick={() => addPrimitive(p.type)} className="shrink-0">
-          <PrimitiveIcon type={p.type} className="size-4" />
-        </IconButton>
-      ))}
-      <div className="mx-1 h-6 w-px shrink-0 bg-border" />
-      <IconButton label="Duplicate selected (Ctrl+D)" disabled={!selectedId} onClick={() => selectedId && useEditor.getState().duplicateObject(selectedId)} className="shrink-0">
-        <Copy className="size-4" />
-      </IconButton>
-      <IconButton label="Delete selected (Del)" disabled={!selectedId} onClick={() => selectedId && useEditor.getState().removeObject(selectedId)} className="shrink-0">
-        <Trash2 className="size-4" />
-      </IconButton>
-      <div className="ml-auto flex shrink-0 gap-1 sm:hidden">
-        <IconButton label="Export" onClick={() => useEditor.getState().setPanel({ exportOpen: true })}>
-          <Download className="size-4" />
-        </IconButton>
-        <IconButton label="Settings" onClick={onSettings}>
-          <Settings2 className="size-4" />
-        </IconButton>
-      </div>
+      {selectedId && (
+        <>
+          <div className="mx-0.5 h-6 w-px bg-border" />
+          <IconButton label="Focus selected (F)" onClick={focusSelected}>
+            <Focus className="size-4" />
+          </IconButton>
+          <IconButton label="Duplicate selected (Ctrl+D)" onClick={() => useEditor.getState().duplicateObject(selectedId)}>
+            <Copy className="size-4" />
+          </IconButton>
+          <IconButton label="Delete selected (Del)" onClick={() => useEditor.getState().removeObject(selectedId)}>
+            <Trash2 className="size-4" />
+          </IconButton>
+        </>
+      )}
     </div>
   )
 }

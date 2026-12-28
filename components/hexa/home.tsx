@@ -8,6 +8,7 @@ import { importProjectFile } from '@/lib/hexa/exporters'
 import { useSettings } from '@/lib/hexa/settings'
 import { deleteProject, listProjects, loadProject } from '@/lib/hexa/storage'
 import { useEditor } from '@/lib/hexa/store'
+import { RotateButton } from './rotate-button'
 import { SettingsDialog } from './settings-dialog'
 import { toast } from './toaster'
 import { Btn, HexaMark, IconButton, Modal, NumberField, Select } from './ui'
@@ -39,56 +40,30 @@ export function Home() {
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
-      <header className="mx-auto flex max-w-6xl items-center gap-3 px-5 pt-6">
-        <HexaMark className="size-8" />
-        <span className="text-sm font-bold tracking-[0.3em]">PROJECT HEXA</span>
-        <IconButton label="Settings" className="ml-auto" onClick={() => setSettings(true)}>
-          <Settings2 className="size-5" />
-        </IconButton>
+      <header className="mx-auto flex max-w-6xl items-center gap-2.5 px-5 pt-4 land:pt-2">
+        <HexaMark className="size-7" />
+        <span className="text-base font-semibold tracking-tight">Project Hexa</span>
+        <div className="ml-auto flex gap-1">
+          <RotateButton />
+          <IconButton label="Settings" onClick={() => setSettings(true)}>
+            <Settings2 className="size-5" />
+          </IconButton>
+        </div>
       </header>
 
-      <main className="mx-auto flex max-w-6xl flex-col gap-10 px-5 py-10">
-        <section className="flex flex-col gap-6">
-          <div className="flex flex-col gap-2">
-            <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-5xl">
-              Model and animate in 3D, <span className="text-primary">right in your browser.</span>
-            </h1>
-            <p className="max-w-xl text-pretty leading-relaxed text-muted-foreground">
-              Build scenes from primitives and imported models, light them, keyframe them with per-segment curves, and export images, video and glTF.
-            </p>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <button
-              type="button"
-              onClick={() => setNewOpen(true)}
-              className="flex h-28 flex-col justify-between rounded-xl bg-primary p-4 text-left text-primary-foreground transition-transform active:scale-[0.98]"
-            >
-              <Plus className="size-6" />
-              <span className="text-base font-semibold">New Project</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              className="flex h-28 flex-col justify-between rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent"
-            >
-              <FolderOpen className="size-6 text-primary" />
-              <span>
-                <span className="block text-base font-semibold">Open Project</span>
-                <span className="text-xs text-muted-foreground">Import a .hexa.json file</span>
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSettings(true)}
-              className="flex h-28 flex-col justify-between rounded-xl border bg-card p-4 text-left transition-colors hover:bg-accent"
-            >
-              <Settings2 className="size-6 text-primary" />
-              <span>
-                <span className="block text-base font-semibold">Settings</span>
-                <span className="text-xs text-muted-foreground">Quality, autosave, defaults</span>
-              </span>
-            </button>
-          </div>
+      <main className="mx-auto grid max-w-6xl gap-8 px-5 py-6 md:grid-cols-[18rem_minmax(0,1fr)] md:gap-10 md:py-10 land:grid-cols-[15rem_minmax(0,1fr)] land:gap-6 land:py-3">
+        <section className="flex flex-col items-center gap-4 text-center md:sticky md:top-6 md:self-start md:items-start md:text-left land:sticky land:top-3 land:self-start land:gap-2">
+          <h1 className="text-balance text-3xl font-semibold leading-tight tracking-tight land:text-xl">Build a scene, then make it move.</h1>
+          <button type="button" onClick={() => setNewOpen(true)} className="group relative my-1 size-40 self-center rounded-full focus-visible:outline-2 land:my-0 land:size-28">
+            <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-primary text-primary-foreground transition-transform [clip-path:polygon(50%_0,93%_25%,93%_75%,50%_100%,7%_75%,7%_25%)] group-hover:scale-105 group-active:scale-95">
+              <Plus className="size-8" strokeWidth={2.5} />
+              <span className="text-sm font-semibold">New project</span>
+            </span>
+          </button>
+          <Btn className="h-11 self-stretch land:h-9" onClick={() => fileRef.current?.click()}>
+            <FolderOpen className="size-4 text-primary" />
+            Open a .hexa.json file
+          </Btn>
           <input
             ref={fileRef}
             type="file"
@@ -110,19 +85,17 @@ export function Home() {
           />
         </section>
 
-        <section aria-labelledby="recent" className="flex flex-col gap-4">
-          <h2 id="recent" className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            Recent Projects
-          </h2>
+        <section aria-labelledby="recent" className="flex flex-col gap-3">
+          <h2 id="recent" className="text-lg font-semibold">Your projects</h2>
           {projects.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground">
-              <Box className="size-6" />
-              No projects yet. Projects you create are saved in this browser.
+            <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground land:py-6">
+              <Box className="size-6 text-primary" />
+              No projects yet. Start a new one and it will be saved in this browser.
             </div>
           ) : (
-            <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               {projects.map((p) => (
-                <li key={p.id} className="group relative overflow-hidden rounded-xl border bg-card">
+                <li key={p.id} className="relative overflow-hidden rounded-2xl border bg-card">
                   <button type="button" onClick={() => open(p.id)} className="block w-full text-left">
                     <div className="aspect-video bg-muted">
                       {p.thumbnail ? (
@@ -134,10 +107,10 @@ export function Home() {
                         </div>
                       )}
                     </div>
-                    <div className="flex flex-col gap-0.5 p-3">
-                      <span className="truncate text-sm font-medium">{p.name}</span>
+                    <div className="flex flex-col gap-0.5 px-3 py-2.5">
+                      <span className="truncate text-sm font-semibold">{p.name}</span>
                       <span className="text-[11px] text-muted-foreground">
-                        {p.objectCount} objects · {timeAgo(p.updatedAt)}
+                        {p.objectCount} objects, {timeAgo(p.updatedAt)}
                       </span>
                     </div>
                   </button>

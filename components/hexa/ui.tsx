@@ -53,7 +53,7 @@ export function Btn({
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-1.5">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{children}</h3>
+      <h3 className="text-xs font-semibold text-foreground">{children}</h3>
       {action}
     </div>
   )
@@ -385,7 +385,7 @@ export function Modal({
   }, [open, onClose])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/70 backdrop-blur-sm sm:items-center sm:p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-background/70 backdrop-blur-sm sm:items-center sm:p-4 land:items-center land:p-2">
       <button type="button" aria-label="Close dialog" className="absolute inset-0 cursor-default" onClick={onClose} />
       <div
         ref={ref}
@@ -394,7 +394,7 @@ export function Modal({
         aria-label={title}
         tabIndex={-1}
         className={cn(
-          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-xl border bg-panel shadow-2xl outline-none sm:max-w-lg sm:rounded-xl',
+          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border bg-panel shadow-2xl outline-none sm:max-w-lg sm:rounded-2xl land:max-h-[96dvh] land:rounded-2xl',
           className,
         )}
       >

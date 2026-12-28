@@ -102,7 +102,7 @@ function CurveGraph({ curve, onChange }: { curve: Curve; onChange: (c: Curve, fi
     <svg
       ref={svg}
       viewBox={`0 0 ${W + M * 2} ${H + M * 2}`}
-      className="aspect-square w-full max-w-[440px] touch-none select-none rounded-lg bg-card"
+      className="aspect-square w-full max-w-[440px] land:max-w-[62dvh] touch-none select-none rounded-lg bg-card"
       role="img"
       aria-label="Interpolation curve graph. Drag the two handles to shape the curve."
     >

@@ -4,6 +4,7 @@ import { Bookmark, Camera, RotateCcw, SlidersHorizontal, Sparkles, Trash2, X } f
 import { cameraPresets, NEUTRAL_EFFECTS, useSavedFilters, type EffectValues } from '@/lib/hexa/camera-effects'
 import { useEditor } from '@/lib/hexa/store'
 import { cn } from '@/lib/utils'
+import { SHEET, SHEET_RIGHT } from './sheet'
 
 const groups: { title:string; items:{key:keyof EffectValues;label:string;min:number;max:number;unit?:string}[] }[] = [
   { title:'Color & Light', items:[{key:'brightness',label:'Brightness',min:0,max:200,unit:'%'},{key:'contrast',label:'Contrast',min:0,max:200,unit:'%'},{key:'saturation',label:'Saturation',min:0,max:200,unit:'%'},{key:'sepia',label:'Sepia',min:0,max:100},{key:'grayscale',label:'Black & White',min:0,max:100},{key:'hue',label:'Temperature / Hue',min:-180,max:180,unit:'°'},{key:'blur',label:'Soft Focus',min:0,max:8,unit:'px'}] },
@@ -28,7 +29,7 @@ export function CameraEffectsPanel({ open, onClose }: { open: boolean; onClose: 
     useEditor.getState().updateObject(camera.id, { camera: { ...camera.camera, effects: { ...NEUTRAL_EFFECTS, ...next } } }, historyKey)
   }
 
-  return <div className="absolute inset-x-2 bottom-2 z-40 flex h-[55%] flex-col overflow-hidden rounded-xl border bg-panel/95 shadow-2xl backdrop-blur-xl sm:inset-x-auto sm:right-2 sm:top-2 sm:h-auto sm:w-[340px]">
+  return <div className={cn(SHEET, SHEET_RIGHT, 'h-[55%] dock:inset-y-2 dock:right-2 dock:left-auto dock:h-auto dock:w-[340px] dock:rounded-2xl dock:border')}>
     <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
       <Camera className="size-4 text-primary"/>
       <div className="min-w-0 flex-1 truncate text-sm font-semibold">Effects{camera ? ` · ${camera.name}` : ''}</div>

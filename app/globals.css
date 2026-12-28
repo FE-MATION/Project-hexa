@@ -3,6 +3,10 @@
 @import 'shadcn/tailwind.css';
 
 @custom-variant dark (&:is(.dark *));
+/* A phone held sideways. */
+@custom-variant land (@media (orientation: landscape) and (max-height: 560px));
+/* Room for permanently docked panels. */
+@custom-variant dock (@media (min-width: 1024px) and (min-height: 561px));
 
 @theme inline {
   --font-sans: 'Geist', 'Geist Fallback', ui-sans-serif, system-ui;
@@ -62,7 +66,7 @@
   --axis-x: #e5484d;
   --axis-y: #b5e23a;
   --axis-z: #4f8fe8;
-  --radius: 0.5rem;
+  --radius: 0.75rem;
 }
 
 @layer base {

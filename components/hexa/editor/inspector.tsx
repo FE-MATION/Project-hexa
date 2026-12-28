@@ -226,7 +226,7 @@ export function Inspector({ onClose }: { onClose: () => void }) {
   return (
     <aside aria-label="Inspector" className="flex h-full w-full flex-col bg-panel">
       <div className="flex h-11 shrink-0 items-center justify-between border-b pr-1 pl-3">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+        <h2 className="text-sm font-semibold">
           {obj ? 'Properties' : 'World'}
         </h2>
         <IconButton label="Close inspector" onClick={onClose} className="size-8">

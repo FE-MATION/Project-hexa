@@ -13,7 +13,8 @@ import { runtime } from '@/lib/hexa/runtime'
 import { useSettings } from '@/lib/hexa/settings'
 import { useEditor } from '@/lib/hexa/store'
 import type { Vec3 } from '@/lib/hexa/types'
-import { useCameraEffects } from '@/lib/hexa/camera-effects'
+import { hasEffects } from '@/lib/hexa/camera-effects'
+import { applyEffects } from '@/lib/hexa/effects-renderer'
 import { HelperGroup, ObjectView } from './object-view'
 
 export const PREVIEW_MAX_W = 260
@@ -45,6 +46,10 @@ function Engine() {
   useEffect(() => {
     runtime.controls = (controls as unknown as typeof runtime.controls) ?? null
   }, [controls])
+
+  // setPanel does not mark the scene dirty, so redraw when the view mode changes.
+  const cameraView = useEditor((s) => s.cameraView)
+  useEffect(() => invalidate(), [cameraView, invalidate])
 
   // Animation driver: advances the playhead and writes poses onto Object3Ds.
   useFrame((_, delta) => {
@@ -97,26 +102,48 @@ function Engine() {
       cb(c.toDataURL('image/jpeg', 0.72))
     }
 
-    gl.render(scene, camera)
-
     const s = useEditor.getState()
-    if (s.cameraPreview && s.screen === 'editor') {
-      const cam = getSceneCamera(getActiveCameraId())
-      if (cam) {
+    const shot = s.cameraView || s.cameraPreview ? getSceneCamera(getActiveCameraId()) : null
+
+    // Draws the render camera, with its effects, into a rectangle (CSS pixels, origin bottom-left).
+    const drawShot = (cam: THREE.PerspectiveCamera, x: number, y: number, w: number, h: number) => {
+      cam.aspect = w / h
+      cam.updateProjectionMatrix()
+      const restore = runtime.hideHelpers()
+      gl.setScissorTest(true)
+      gl.setScissor(x, y, w, h)
+      gl.setViewport(x, y, w, h)
+      gl.render(scene, cam)
+      const id = getActiveCameraId()
+      const effects = s.objects.find((o) => o.id === id)?.camera?.effects
+      if (hasEffects(effects)) {
+        const r = gl.getPixelRatio()
+        applyEffects(gl, effects, Math.floor(x * r), Math.floor(y * r), Math.floor(w * r), Math.floor(h * r), runtime.time)
+      }
+      gl.setScissorTest(false)
+      gl.setViewport(0, 0, size.width, size.height)
+      restore()
+    }
+
+    if (s.cameraView && shot) {
+      // Black bars around a 16:9 frame; on tall screens it sits high, above the effects sheet.
+      const w = Math.floor(Math.min(size.width, (size.height * 16) / 9))
+      const h = Math.floor((w * 9) / 16)
+      const x = Math.floor((size.width - w) / 2)
+      const tall = size.height > size.width
+      const y = Math.floor(tall ? Math.max(0, size.height - h - 56) : (size.height - h) / 2)
+      const color = gl.getClearColor(new THREE.Color())
+      const alpha = gl.getClearAlpha()
+      gl.setClearColor(0x000000, 1)
+      gl.clear()
+      gl.setClearColor(color, alpha)
+      drawShot(shot, x, y, w, h)
+    } else {
+      gl.render(scene, camera)
+      if (shot && s.screen === 'editor') {
         const pw = Math.round(Math.min(size.width * PREVIEW_FRACTION, PREVIEW_MAX_W))
         const ph = Math.round((pw * 9) / 16)
-        const x = size.width - pw - PREVIEW_MARGIN
-        const y = PREVIEW_MARGIN
-        cam.aspect = pw / ph
-        cam.updateProjectionMatrix()
-        const restore = runtime.hideHelpers()
-        gl.setScissorTest(true)
-        gl.setScissor(x, y, pw, ph)
-        gl.setViewport(x, y, pw, ph)
-        gl.render(scene, cam)
-        gl.setScissorTest(false)
-        gl.setViewport(0, 0, size.width, size.height)
-        restore()
+        drawShot(shot, size.width - pw - PREVIEW_MARGIN, PREVIEW_MARGIN, pw, ph)
       }
     }
 
@@ -252,7 +279,8 @@ function SelectionGizmo() {
     return runtime.onRegistry(update)
   }, [selectedId])
 
-  const active = Boolean(target) && tool !== 'select' && !(isAmbient && tool !== 'translate')
+  const cameraView = useEditor((s) => s.cameraView)
+  const active = Boolean(target) && !cameraView && tool !== 'select' && !(isAmbient && tool !== 'translate')
 
   useEffect(() => {
     const helper = ref.current
@@ -324,12 +352,11 @@ function SceneObjects() {
 }
 
 export function ViewportCanvas() {
-  const effects = useCameraEffects((s) => s.values)
   const dpr = useSettings((s) => s.maxDpr)
   const antialias = useSettings((s) => s.antialias)
   const shadows = useSettings((s) => s.shadows)
 
-  const cssFilter = `brightness(${effects.brightness}%) contrast(${effects.contrast}%) saturate(${effects.saturation}%) sepia(${effects.sepia}%) grayscale(${effects.grayscale}%) hue-rotate(${effects.hue}deg) blur(${effects.blur}px)`
+  const cameraView = useEditor((s) => s.cameraView)
 
   return (
     <div className="absolute inset-0 overflow-hidden">
@@ -342,11 +369,11 @@ export function ViewportCanvas() {
       camera={{ position: [7, 5, 9], fov: 45, near: 0.05, far: 2000 }}
       onPointerMissed={(e) => {
         if (e.type !== 'click') return
+        if (useEditor.getState().cameraView) return
         if (performance.now() - runtime.lastGizmoUp < 300) return
         useEditor.getState().select(null)
       }}
       className="touch-none"
-      style={{ filter: cssFilter }}
       aria-label="3D viewport"
     >
       <Engine />
@@ -356,6 +383,7 @@ export function ViewportCanvas() {
       <SelectionGizmo />
       <OrbitControls
         makeDefault
+        enabled={!cameraView}
         enableDamping
         dampingFactor={0.14}
         target={[0, 0.5, 0]}
@@ -364,15 +392,6 @@ export function ViewportCanvas() {
         touches={{ ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN }}
       />
     </Canvas>
-    {(effects.vignette > 0 || effects.scanlines > 0 || effects.grain > 0 || effects.glitch > 0 || effects.rgbSplit > 0 || effects.fisheye > 0) && (
-      <div className="pointer-events-none absolute inset-0 z-[5] overflow-hidden" aria-hidden="true">
-        {effects.vignette > 0 && <div className="absolute inset-0" style={{ background: `radial-gradient(ellipse at center, transparent ${Math.max(12, 88-effects.vignette*0.65)}%, rgba(0,0,0,${effects.vignette/115}) 100%)` }} />}
-        {effects.scanlines > 0 && <div className="absolute inset-0" style={{ opacity: effects.scanlines/180, backgroundImage: 'repeating-linear-gradient(to bottom, transparent 0px, transparent 2px, rgba(0,0,0,.8) 3px)' }} />}
-        {effects.grain > 0 && <div className="absolute inset-0" style={{ opacity: effects.grain/250, backgroundImage: 'repeating-radial-gradient(circle at 17% 31%, rgba(255,255,255,.35) 0 1px, transparent 1px 3px)', backgroundSize: '7px 7px', mixBlendMode: 'overlay' }} />}
-        {(effects.glitch > 0 || effects.rgbSplit > 0) && <div className="absolute inset-0 mix-blend-screen" style={{ opacity: Math.min(.24, effects.glitch/450 + effects.rgbSplit/100), background: 'linear-gradient(90deg, rgba(255,0,80,.18), transparent 35%, rgba(0,210,255,.18))', transform: `translateX(${Math.sin(Date.now()/90)*effects.glitch/18}px)` }} />}
-        {effects.fisheye > 0 && <div className="absolute inset-0" style={{ borderRadius: `${Math.min(45,effects.fisheye/2)}%`, boxShadow: `inset 0 0 ${effects.fisheye*1.2}px rgba(0,0,0,${effects.fisheye/180})` }} />}
-      </div>
-    )}
     </div>
   )
 }

@@ -289,7 +289,7 @@ export const ObjectView = memo(function ObjectView({ id }: { id: string }) {
   if (!obj) return null
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
-    if (!obj.visible) return
+    if (!obj.visible || useEditor.getState().cameraView) return
     e.stopPropagation()
     useEditor.getState().select(id)
   }

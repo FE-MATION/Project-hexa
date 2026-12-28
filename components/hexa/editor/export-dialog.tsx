@@ -37,7 +37,7 @@ export function ExportDialog() {
   const duration = useEditor((s) => s.scene.duration)
   const [tab, setTab] = useState<Tab>('image')
   const [res, setRes] = useState(() => (isLowMemoryDevice() ? '854x480' : '1920x1080'))
-  const [camera, setCamera] = useState<string>(activeCam ?? 'view')
+  const [camera, setCamera] = useState<string | null>(null)
   const [imgFormat, setImgFormat] = useState<'png' | 'jpeg'>('png')
   const [modelFormat, setModelFormat] = useState<ModelFormat>('glb')
   const [selectedOnly, setSelectedOnly] = useState(false)
@@ -54,7 +54,9 @@ export function ExportDialog() {
   }
 
   const [w, h] = res.split('x').map(Number)
-  const camId = camera === 'view' || !cameraOptions.some((c) => c.value === camera) ? null : camera
+  // Follow the active render camera until the user picks one.
+  const picked = camera ?? activeCam ?? 'view'
+  const camId = picked === 'view' || !cameraOptions.some((c) => c.value === picked) ? null : picked
   const base = safeName(projectName)
 
   const run = async () => {

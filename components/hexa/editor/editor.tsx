@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Camera } from 'lucide-react'
+import { Camera, Video } from 'lucide-react'
 import { keyCurrentPose, saveCurrentProject } from '@/lib/hexa/actions'
 import { useSettings } from '@/lib/hexa/settings'
 import { useEditor } from '@/lib/hexa/store'
@@ -96,6 +96,12 @@ export function Editor() {
   const inspector = useEditor((s) => s.inspectorOpen)
   const [settings, setSettings] = useState(false)
   const [cameraEffectsOpen, setCameraEffectsOpen] = useState(false)
+  const cameraView = useEditor((s) => s.cameraView)
+  const toggleEffects = () => {
+    // Effects belong to the camera, so show its view while editing them.
+    if (!cameraEffectsOpen) useEditor.getState().setPanel({ cameraView: true })
+    setCameraEffectsOpen(!cameraEffectsOpen)
+  }
   useShortcuts()
   useAutosave()
 
@@ -115,14 +121,21 @@ export function Editor() {
         </div>
         <main className="relative min-w-0 flex-1" aria-label="3D viewport">
           <ViewportCanvas />
-          <button type="button" onClick={() => setCameraEffectsOpen(v => !v)} className="absolute bottom-3 right-3 z-30 flex h-10 items-center gap-2 rounded-lg border bg-panel/90 px-3 text-xs font-medium shadow-lg backdrop-blur hover:bg-muted" aria-label="Open camera effects"><Camera className="size-4"/>Effects</button>
+          <div className="absolute right-2 top-2 z-30 flex gap-2">
+            <button type="button" aria-pressed={cameraView} onClick={() => useEditor.getState().setPanel({ cameraView: !cameraView })} className={cn('flex h-10 items-center gap-2 rounded-lg border px-3 text-xs font-medium shadow-lg backdrop-blur', cameraView ? 'bg-primary text-primary-foreground' : 'bg-panel/90 hover:bg-muted')}><Video className="size-4"/>Camera view</button>
+            <button type="button" onClick={toggleEffects} className="flex h-10 items-center gap-2 rounded-lg border bg-panel/90 px-3 text-xs font-medium shadow-lg backdrop-blur hover:bg-muted" aria-label="Camera effects"><Camera className="size-4"/>Effects</button>
+          </div>
           <CameraEffectsPanel open={cameraEffectsOpen} onClose={() => setCameraEffectsOpen(false)} />
           <div className="pointer-events-none absolute inset-0">
-            <ViewGizmo />
-            <CreateMenu />
-            <ToolRail />
+            {!cameraView && (
+              <>
+                <ViewGizmo />
+                <CreateMenu />
+                <ToolRail />
+              </>
+            )}
             <div className="absolute bottom-2 left-1/2 -translate-x-1/2 rounded bg-panel/70 px-2 py-1 text-[10px] text-muted-foreground backdrop-blur">
-              {mode === 'modeling' ? 'MODELING' : 'ANIMATION'} · 1 finger orbit · 2 fingers pan/zoom
+              {cameraView ? 'CAMERA VIEW' : `${mode === 'modeling' ? 'MODELING' : 'ANIMATION'} · 1 finger orbit · 2 fingers pan/zoom`}
             </div>
           </div>
         </main>

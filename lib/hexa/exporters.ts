@@ -4,7 +4,9 @@ import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js'
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer'
 import { createPose, evaluatePose } from './animation'
 import { applyAnimation, getSceneCamera } from './apply'
+import { hasEffects } from './camera-effects'
 import { uid } from './defaults'
+import { applyEffects, disposeEffects } from './effects-renderer'
 import { runtime } from './runtime'
 import { saveProject, getAsset, putAsset } from './storage'
 import { useEditor } from './store'
@@ -111,6 +113,12 @@ function saveMemory(scene: THREE.Scene, canvas: HTMLCanvasElement) {
   }
 }
 
+/** Effects of a scene camera. The free "Viewport camera" has none. */
+function cameraEffects(cameraId: string | null) {
+  const effects = useEditor.getState().objects.find((o) => o.id === cameraId)?.camera?.effects
+  return hasEffects(effects) ? effects : null
+}
+
 export interface StillOptions {
   width: number
   height: number
@@ -135,11 +143,14 @@ export async function renderStill(opts: StillOptions): Promise<Blob> {
     const resolved = resolveCamera(opts.cameraId, opts.width / opts.height)
     restoreCamera = resolved.restore
     renderer.render(scene, resolved.camera)
+    const effects = cameraEffects(opts.cameraId)
+    if (effects) applyEffects(renderer, effects, 0, 0, opts.width, opts.height, runtime.time)
     const mime = opts.format === 'png' ? 'image/png' : 'image/jpeg'
     return await new Promise<Blob>((resolve, reject) =>
       renderer.domElement.toBlob((b) => (b ? resolve(b) : reject(new Error('Render failed'))), mime, 0.92),
     )
   } finally {
+    disposeEffects()
     restoreCamera?.()
     restoreHelpers?.()
     exportRenderer.restore()
@@ -288,6 +299,7 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; ext
   // VideoFrame reads the canvas immediately after render, so preserving the
   // drawing buffer is unnecessary here and costs additional GPU memory.
   const savedTime = runtime.time
+  const effects = cameraEffects(opts.cameraId)
   let renderer: THREE.WebGLRenderer | null = null
   let restoreExportRenderer: (() => void) | null = null
   let restoreHelpers: (() => void) | null = null
@@ -311,6 +323,7 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; ext
     }
     applyAnimation(i / opts.fps, 'animation', objects, null)
     renderer.render(scene, camera)
+    if (effects) applyEffects(renderer, effects, 0, 0, width, height, i / opts.fps)
     if (renderer.getContext().isContextLost()) throw lost()
     return canvas
   }
@@ -383,6 +396,7 @@ export async function renderVideo(opts: VideoOptions): Promise<{ blob: Blob; ext
     }
     stream?.getTracks().forEach((track) => track.stop())
     runtime.exporting = false
+    disposeEffects()
     restoreMemory?.()
     restoreCamera?.()
     restoreHelpers?.()

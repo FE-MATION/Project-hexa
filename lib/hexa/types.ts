@@ -1,3 +1,5 @@
+import type { EffectValues } from './camera-effects'
+
 export type Vec3 = [number, number, number]
 
 export type CurveType = 'linear' | 'easeIn' | 'easeOut' | 'easeInOut' | 'bezier'
@@ -64,6 +66,8 @@ export interface CameraProps {
   fov: number
   near: number
   far: number
+  /** Look of this camera in previews and exports. Missing = no effects. */
+  effects?: EffectValues
 }
 
 export interface ModelProps {

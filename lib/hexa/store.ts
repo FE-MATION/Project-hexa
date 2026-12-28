@@ -39,6 +39,8 @@ interface EditorState {
   outlinerOpen: boolean
   inspectorOpen: boolean
   cameraPreview: boolean
+  /** Viewport shows what the render camera sees. */
+  cameraView: boolean
   curveEditorOpen: boolean
   exportOpen: boolean
   settingsOpen: boolean
@@ -67,7 +69,7 @@ interface EditorState {
   toggleLoop: () => void
   toggleAutoKey: () => void
   setPxPerSec: (v: number) => void
-  setPanel: (patch: Partial<Pick<EditorState, 'outlinerOpen' | 'inspectorOpen' | 'cameraPreview' | 'curveEditorOpen' | 'exportOpen' | 'settingsOpen'>>) => void
+  setPanel: (patch: Partial<Pick<EditorState, 'outlinerOpen' | 'inspectorOpen' | 'cameraPreview' | 'cameraView' | 'curveEditorOpen' | 'exportOpen' | 'settingsOpen'>>) => void
 
   setKeyframeAt: (objId: string, time: number, pose: Pose) => string
   updateKeyframe: (objId: string, keyId: string, patch: Partial<Keyframe>, historyKey?: string) => void
@@ -125,6 +127,7 @@ export const useEditor = create<EditorState>()((set, get) => {
     outlinerOpen: true,
     inspectorOpen: true,
     cameraPreview: true,
+    cameraView: false,
     curveEditorOpen: false,
     exportOpen: false,
     settingsOpen: false,
@@ -153,6 +156,7 @@ export const useEditor = create<EditorState>()((set, get) => {
         saveState: 'saved',
         outlinerOpen: wide,
         inspectorOpen: wide,
+        cameraView: false,
         curveEditorOpen: false,
         exportOpen: false,
       })

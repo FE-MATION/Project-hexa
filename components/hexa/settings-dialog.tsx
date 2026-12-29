@@ -1,6 +1,7 @@
 'use client'
 
 import { useSettings } from '@/lib/hexa/settings'
+import { DeviceCheck } from './device-check'
 import { Modal, Row, SectionTitle, Segmented, Select, Toggle } from './ui'
 
 export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -9,6 +10,7 @@ export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () =
   return (
     <Modal open onClose={onClose} title="Settings">
       <div className="flex flex-col pb-4">
+        <DeviceCheck />
         <SectionTitle>Performance</SectionTitle>
         <Row label="Render quality">
           <Select

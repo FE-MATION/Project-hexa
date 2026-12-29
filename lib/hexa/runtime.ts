@@ -16,6 +16,8 @@ type TimeListener = (time: number) => void
 class HexaRuntime {
   time = 0
   playing = false
+  /** When set, playback repeats this part of the timeline. */
+  range: { start: number; end: number } | null = null
   draggingId: string | null = null
   lastGizmoUp = 0
   exporting = false
@@ -103,6 +105,7 @@ class HexaRuntime {
   reset() {
     this.time = 0
     this.playing = false
+    this.range = null
     this.draggingId = null
     this.objects.clear()
     this.helpers.clear()

@@ -59,7 +59,10 @@ function Engine() {
     const s = useEditor.getState()
     if (runtime.playing) {
       let t = runtime.time + Math.min(delta, 0.1)
-      if (t >= s.scene.duration) {
+      const range = runtime.range
+      if (range && range.end > range.start) {
+        if (t >= range.end || t < range.start) t = range.start
+      } else if (t >= s.scene.duration) {
         if (s.loop) t = t % s.scene.duration
         else {
           t = s.scene.duration

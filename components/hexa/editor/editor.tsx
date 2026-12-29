@@ -99,6 +99,7 @@ export function Editor() {
   const createOpen = useEditor((s) => s.createOpen)
   const effectsOpen = useEditor((s) => s.effectsOpen)
   const cameraView = useEditor((s) => s.cameraView)
+  const curves = useEditor((s) => s.curveEditorOpen && s.mode === 'animation')
   const [settings, setSettings] = useState(false)
   useShortcuts()
   useAutosave()
@@ -108,8 +109,8 @@ export function Editor() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground land:flex-row">
       <TopToolbar onSettings={() => setSettings(true)} />
-      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="flex min-h-0 flex-1">
+      <div className={cn('relative flex min-h-0 min-w-0 flex-1 flex-col', curves && 'land:flex-row')}>
+        <div className="flex min-h-0 min-w-0 flex-1">
           {outliner && (
             <div className={cn(SHEET, SHEET_LEFT, 'dock:static dock:h-auto dock:w-64 dock:shrink-0 dock:animate-none dock:rounded-none dock:border-t-0 dock:border-r dock:shadow-none')}>
               <Outliner onClose={() => close('outlinerOpen')} />
@@ -147,15 +148,20 @@ export function Editor() {
           )}
         </div>
         {mode === 'animation' && (
-          <div className="h-[42dvh] max-h-96 min-h-60 shrink-0 border-t land:h-[52dvh] land:min-h-36">
-            <Timeline />
+          <div
+            className={cn(
+              'shrink-0 border-t',
+              // Sideways the curve graph needs the full height, so it sits beside the 3D view.
+              curves ? 'h-[48dvh] max-h-[26rem] min-h-72 land:h-auto land:max-h-none land:min-h-0 land:w-1/2 land:border-t-0 land:border-l' : 'h-[42dvh] max-h-96 min-h-60 land:h-[52dvh] land:min-h-36',
+            )}
+          >
+            {curves ? <CurveEditor /> : <Timeline />}
           </div>
         )}
         {createOpen && <CreateMenu onClose={() => close('createOpen')} />}
         <CameraEffectsPanel open={effectsOpen} onClose={() => close('effectsOpen')} />
       </div>
       <SceneDock />
-      <CurveEditor />
       <ExportDialog />
       <SettingsDialog open={settings} onClose={() => setSettings(false)} />
     </div>

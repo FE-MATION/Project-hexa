@@ -147,7 +147,7 @@ export function Editor() {
           )}
         </div>
         {mode === 'animation' && (
-          <div className="h-[34dvh] max-h-80 min-h-48 shrink-0 border-t land:h-[46dvh] land:min-h-32">
+          <div className="h-[42dvh] max-h-96 min-h-60 shrink-0 border-t land:h-[52dvh] land:min-h-36">
             <Timeline />
           </div>
         )}

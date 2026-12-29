@@ -102,7 +102,7 @@ function CurveGraph({ curve, onChange }: { curve: Curve; onChange: (c: Curve, fi
     <svg
       ref={svg}
       viewBox={`0 0 ${W + M * 2} ${H + M * 2}`}
-      className="aspect-square w-full max-w-[440px] land:max-w-[62dvh] touch-none select-none rounded-lg bg-card"
+      className="aspect-square w-full max-w-[440px] land:max-w-[58dvh] touch-none select-none rounded-lg bg-card"
       role="img"
       aria-label="Interpolation curve graph. Drag the two handles to shape the curve."
     >
@@ -162,8 +162,8 @@ export function CurveEditor() {
 
   return (
     <Modal open onClose={close} title={`Curve editor — ${obj.name}`} className="sm:max-w-4xl">
-      <div className="flex flex-col gap-4 p-4 md:flex-row">
-        <div className="flex flex-1 flex-col items-center gap-3">
+      <div className="flex flex-col gap-4 p-4 md:flex-row land:flex-row">
+        <div className="flex min-w-0 flex-1 flex-col items-center gap-3">
           <div role="tablist" aria-label="Keyframe segments" className="flex w-full gap-1 overflow-x-auto pb-1 scrollbar-thin">
             {keys.slice(0, -1).map((k, i) => (
               <button
@@ -192,7 +192,7 @@ export function CurveEditor() {
           <CurveGraph curve={curve} onChange={setCurve} />
         </div>
 
-        <div className="flex w-full flex-col gap-1 md:w-72">
+        <div className="flex w-full flex-col gap-1 md:w-72 land:w-64 land:shrink-0">
           <p className="pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Preset</p>
           <div className="grid grid-cols-2 gap-1.5">
             {PRESETS.map((p) => (

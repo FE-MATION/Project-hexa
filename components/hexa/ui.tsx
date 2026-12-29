@@ -224,7 +224,7 @@ export function Toggle({
     >
       <span
         className={cn(
-          'absolute top-0.5 size-4 rounded-full bg-foreground transition-transform',
+          'absolute top-0.5 left-0 size-4 rounded-full bg-foreground transition-transform',
           checked ? 'translate-x-4.5 bg-primary-foreground' : 'translate-x-0.5',
         )}
       />

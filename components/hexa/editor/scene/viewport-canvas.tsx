@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { useShallow } from 'zustand/react/shallow'
-import { createPose, evaluatePose } from '@/lib/hexa/animation'
+import { baseValue, createPose, evaluatePose } from '@/lib/hexa/animation'
 import { applyAnimation, getActiveCameraId, getSceneCamera } from '@/lib/hexa/apply'
 import { getGradientTexture } from '@/lib/hexa/resources'
 import { runtime } from '@/lib/hexa/runtime'
@@ -324,7 +324,7 @@ function SelectionGizmo() {
     }
     if (s.mode === 'animation' && s.autoKey) {
       s.updateObject(id, { position, rotation, scale })
-      s.setKeyframeAt(id, runtime.time, { position, rotation, scale, value: tmpPose.value })
+      s.setKeyframeAt(id, runtime.time, { position, rotation, scale, value: baseValue(obj) })
       return
     }
     s.updateObject(id, { position, rotation, scale })

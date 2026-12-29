@@ -74,6 +74,8 @@ interface EditorState {
   setPanel: (patch: Partial<Pick<EditorState, 'outlinerOpen' | 'inspectorOpen' | 'cameraPreview' | 'cameraView' | 'createOpen' | 'effectsOpen' | 'curveEditorOpen' | 'exportOpen' | 'settingsOpen'>>) => void
 
   setKeyframeAt: (objId: string, time: number, pose: Pose) => string
+  /** Inserts keys as one undo step, replacing keys on the same frames. */
+  pasteKeyframes: (objId: string, keys: Keyframe[]) => void
   updateKeyframe: (objId: string, keyId: string, patch: Partial<Keyframe>, historyKey?: string) => void
   removeKeyframe: (objId: string, keyId: string) => void
   setCurve: (objId: string, keyId: string, curve: Curve, historyKey?: string) => void
@@ -266,6 +268,19 @@ export const useEditor = create<EditorState>()((set, get) => {
       })
       set({ objects, selectedId: objId, selectedKeyId: keyId, ...changed() })
       return keyId
+    },
+    pasteKeyframes: (objId, keys) => {
+      record()
+      const tolerance = 0.5 / get().scene.fps
+      set({
+        objects: mapObject(objId, (o) => ({
+          ...o,
+          keyframes: sortKeys([...o.keyframes.filter((old) => !keys.some((k) => Math.abs(k.time - old.time) < tolerance)), ...keys]),
+        })),
+        selectedId: objId,
+        selectedKeyId: keys[0]?.id ?? null,
+        ...changed(),
+      })
     },
     updateKeyframe: (objId, keyId, patch, historyKey) => {
       record(historyKey)
